@@ -36,6 +36,11 @@ are cached for thirty seconds. Limits are configurable within bounded ranges.
 There is no media cache. Cold extraction can take tens of seconds; cache hits
 avoid extraction. Container restarts discard the metadata cache.
 
+`PUBLIC_PROXY_URL` can include a clean path prefix, such as
+`https://frontend.example.org/media`. The adapter preserves this prefix in
+generated media URLs and internal range probes. Configure the internal proxy to
+serve that same prefix; `PROXY_PROBE_URL` still specifies only its origin.
+
 ## Validation
 
 ```sh

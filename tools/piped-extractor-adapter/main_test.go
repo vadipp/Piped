@@ -79,6 +79,46 @@ func TestProxyURL(t *testing.T) {
 		}
 	}
 }
+func TestProxyPathPrefixAndInternalProbe(t *testing.T) {
+	for _, base := range []string{"https://frontend.example.org/media", "https://frontend.example.org/media/"} {
+		t.Run(base, func(t *testing.T) {
+			t.Setenv("PUBLIC_PROXY_URL", base)
+			if _, err := settings(); err != nil {
+				t.Fatal(err)
+			}
+			a := fixtureAdapter()
+			a.Config.Proxy = base
+			a.Config.Probe = "http://proxy.internal:80"
+			a.Config.ProbeHost = "proxy.internal"
+			probes := 0
+			a.probe = func(_ context.Context, raw, host string, _, _ int64) ([]byte, error) {
+				u, err := url.Parse(raw)
+				if err != nil || u.Scheme != "http" || u.Host != "proxy.internal:80" || u.Path != "/media/videoplayback" || host != "proxy.internal" || u.Query().Get("sig") != "fixture" {
+					t.Fatalf("incorrect internal probe routing")
+				}
+				probes++
+				return indexedMP4(), nil
+			}
+			r, err := a.streams(context.Background(), "ABCDEFGHIJK")
+			if err != nil || r.Kind != "enriched" || probes != 2 {
+				t.Fatalf("enrichment failed: %s %v, probes=%d", r.Kind, err, probes)
+			}
+			var videos []stream
+			if err := json.Unmarshal(r.Data["videoStreams"], &videos); err != nil {
+				t.Fatal(err)
+			}
+			u, err := url.Parse(videos[0].URL)
+			if err != nil || u.Host != "frontend.example.org" || u.Path != "/media/videoplayback" || u.Query().Get("host") != "rr1.googlevideo.com" {
+				t.Fatal("lost public proxy prefix or upstream metadata")
+			}
+		})
+	}
+	for _, base := range []string{"https://proxy.example.org/media?target=x", "https://proxy.example.org/media#fragment", "https://proxy.example.org/a/../media", "https://proxy.example.org/a//media", "https://proxy.example.org/a%2fmedia"} {
+		if _, err := proxyURL(fixtureInfo().Formats[0].URL, base); err == nil {
+			t.Fatal("accepted invalid proxy base")
+		}
+	}
+}
 func TestEnrichedMetadataAndDuplicateQuality(t *testing.T) {
 	a := fixtureAdapter()
 	a.extract = func(context.Context, string) (extraction, error) {

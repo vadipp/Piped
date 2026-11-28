@@ -64,13 +64,18 @@ func settings() (config, error) {
 		}
 		*v.out = time.Duration(n) * time.Second
 	}
-	for _, s := range []string{c.Backend, c.Probe, c.Proxy} {
+	for _, s := range []string{c.Backend, c.Probe} {
 		if s == "" {
 			continue
 		}
 		u, e := url.Parse(s)
 		if e != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
 			return c, errors.New("invalid origin")
+		}
+	}
+	if c.Proxy != "" {
+		if _, e := proxyBase(c.Proxy); e != nil {
+			return c, errors.New("invalid public proxy URL")
 		}
 	}
 	n, e := strconv.Atoi(c.Port)

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 	"sort"
 	"strconv"
 	"strings"
@@ -74,18 +75,28 @@ func googleMedia(raw string) (*url.URL, error) {
 	}
 	return u, nil
 }
+func proxyBase(raw string) (*url.URL, error) {
+	b, e := url.Parse(raw)
+	if e != nil || (b.Scheme != "https" && b.Scheme != "http") || b.Host == "" || b.User != nil || b.RawQuery != "" || b.ForceQuery || b.Fragment != "" || b.RawPath != "" {
+		return nil, errUnsupported
+	}
+	if b.Path != "" && b.Path != "/" && path.Clean(b.Path) != strings.TrimSuffix(b.Path, "/") {
+		return nil, errUnsupported
+	}
+	return b, nil
+}
 func proxyURL(raw, base string) (string, error) {
 	u, e := googleMedia(raw)
 	if e != nil {
 		return "", e
 	}
-	b, e := url.Parse(base)
-	if e != nil || (b.Scheme != "https" && b.Scheme != "http") || b.Host == "" || b.User != nil || (b.Path != "" && b.Path != "/") || b.RawQuery != "" || b.Fragment != "" {
-		return "", errUnsupported
+	b, e := proxyBase(base)
+	if e != nil {
+		return "", e
 	}
 	q := u.Query()
 	q.Set("host", u.Hostname())
-	b.Path = u.Path
+	b.Path = strings.TrimRight(b.Path, "/") + u.Path
 	b.RawQuery = q.Encode()
 	return b.String(), nil
 }
