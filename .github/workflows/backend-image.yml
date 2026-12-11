@@ -31,6 +31,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
+          cache-dependency-path: backend-source/**/*.gradle
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -40,7 +42,12 @@ jobs:
         working-directory: backend-source
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --max-workers=1 -Dorg.gradle.jvmargs='-Xmx1536m -XX:MaxMetaspaceSize=384m -XX:ActiveProcessorCount=2' shadowJar 2>&1 | tee "$GITHUB_WORKSPACE/output/backend-build.log"
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --max-workers=1 -Dorg.gradle.jvmargs='-Xmx1536m -XX:MaxMetaspaceSize=384m -XX:ActiveProcessorCount=2' shadowJar 2>&1 | tee "$GITHUB_WORKSPACE/output/backend-build.log"; then exit 0; fi
+            grep -q 'Received status code 429' "$GITHUB_WORKSPACE/output/backend-build.log" || exit 1
+            sleep $((attempt * 15))
+          done
+          exit 1
       - name: Preserve and test sanitized diagnostics
         run: sh tools/piped-backend-extractor-update/finalize.sh "$PWD" "$PWD/backend-source/build/libs/piped-1.0-all.jar" "$PWD/output"
       - name: Build runtime and record provenance
