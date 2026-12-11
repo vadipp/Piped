@@ -38,7 +38,9 @@ jobs:
         run: node tools/piped-backend-extractor-update/prepare.cjs backend-source extractor-source output
       - name: Compile updated backend
         working-directory: backend-source
-        run: ./gradlew --no-daemon --max-workers=1 -Dorg.gradle.jvmargs='-Xmx1536m -XX:MaxMetaspaceSize=384m -XX:ActiveProcessorCount=2' shadowJar
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --max-workers=1 -Dorg.gradle.jvmargs='-Xmx1536m -XX:MaxMetaspaceSize=384m -XX:ActiveProcessorCount=2' shadowJar 2>&1 | tee "$GITHUB_WORKSPACE/output/backend-build.log"
       - name: Preserve and test sanitized diagnostics
         run: sh tools/piped-backend-extractor-update/finalize.sh "$PWD" "$PWD/backend-source/build/libs/piped-1.0-all.jar" "$PWD/output"
       - name: Build runtime and record provenance
@@ -57,3 +59,11 @@ jobs:
         with:
           name: backend-extractor-image
           path: bundle/
+
+      - name: Retain compiler diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-build-diagnostics
+          path: output/backend-build.log
+          retention-days: 7
