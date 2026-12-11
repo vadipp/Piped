@@ -28,3 +28,12 @@ const before = 'throw new StreamExtractException(\n                    "Could no
 if (streamInfo.split(before).length !== 2) throw new Error('Unexpected StreamInfo source');
 fs.mkdirSync(output, {recursive: true});
 fs.writeFileSync(path.join(output, 'StreamInfo.java'), streamInfo.replace(before, 'throw StreamExtractionDiagnostics.noStreams(streamInfo);'));
+
+for (const file of [path.join(backend, 'src/main/java/me/kavin/piped/server/handlers/StreamHandlers.java')]) {
+  const source = fs.readFileSync(file, 'utf8');
+  if (source.split('Description::getContent').length !== 3) throw new Error('Unexpected comment accessors');
+  fs.writeFileSync(file, source.replaceAll('Description::getContent', 'Description::content'));
+}
+const handler = fs.readFileSync(path.join(__dirname, '../piped-backend-diagnostics/backend/StreamHandlers.java'), 'utf8');
+if (handler.split('Description::getContent').length !== 3) throw new Error('Unexpected diagnostic handler accessors');
+fs.writeFileSync(path.join(output, 'StreamHandlers.java'), handler.replaceAll('Description::getContent', 'Description::content'));

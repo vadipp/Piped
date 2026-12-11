@@ -8,7 +8,7 @@ mkdir -p "$output/classes" "$output/tests"
 javac -J-Xmx256m -J-XX:MaxMetaspaceSize=128m -J-XX:ActiveProcessorCount=1 -proc:none --release 21 \
  -cp "$baseline" -d "$output/classes" "$output/StreamInfo.java" \
  "$source_dir/tools/piped-backend-diagnostics/extractor/org/schabi/newpipe/extractor/stream/StreamExtractionDiagnostics.java" \
- "$source_dir/tools/piped-backend-diagnostics/backend/StreamHandlers.java"
+ "$output/StreamHandlers.java"
 javac -J-Xmx128m -J-XX:ActiveProcessorCount=1 -proc:none --release 21 \
  -cp "$output/classes:$baseline" -d "$output/tests" "$source_dir"/tools/piped-backend-diagnostics/test/*.java \
  "$source_dir/tools/piped-backend-extractor-update/ExtractorProbe.java"
