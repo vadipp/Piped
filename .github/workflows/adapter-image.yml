@@ -37,7 +37,7 @@ jobs:
           image="piped-extractor-adapter:$GITHUB_SHA"
           docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" tools/piped-extractor-adapter
           flags=(--memory=384m --memory-swap=384m --cpus=0.5 --pids-limit=64 --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m,mode=1777 --cap-drop=ALL --security-opt=no-new-privileges)
-          test "$(docker run --rm "${flags[@]}" --entrypoint /opt/yt-dlp "$image" --version)" = 2026.10.26
+          test "$(docker run --rm "${flags[@]}" --entrypoint /opt/yt-dlp "$image" --version)" = 2026.12.06
           docker run -d --name adapter-image-smoke --network=none "${flags[@]}" "$image"
           trap 'docker rm -f adapter-image-smoke >/dev/null 2>&1 || true' EXIT
           sleep 2

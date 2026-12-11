@@ -59,7 +59,7 @@ and timings. It is not part of ordinary unit tests.
 ## Packaging and routing
 
 The Dockerfile compiles the Go server and native health check, pins its base
-images, and installs yt-dlp 2026.10.26 with its pinned default dependencies,
+images, and installs yt-dlp 2026.12.06 with its pinned default dependencies,
 including the EJS challenge solver. Python modules are installed in the image;
 there is no self-extracting executable or RAM-backed Python installation.
 Node is retained only as the third-party JavaScript challenge runtime, with a

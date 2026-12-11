@@ -1,0 +1,59 @@
+name: Stable backend extractor image
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - tools/piped-backend-extractor-update/**
+      - tools/piped-backend-diagnostics/**
+      - .github/workflows/backend-image.yml
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: TeamPiped/Piped-Backend
+          ref: 6d0ad0698947ad3b4da72ec89d277c2f9a8ec187
+          path: backend-source
+      - uses: actions/checkout@v4
+        with:
+          repository: TeamNewPipe/NewPipeExtractor
+          ref: 6ce85c1af05bbb854bae73f8936fd9f75bb8f9e1
+          path: extractor-source
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Apply reviewed API compatibility changes
+        run: node tools/piped-backend-extractor-update/prepare.cjs backend-source extractor-source output
+      - name: Compile updated backend
+        working-directory: backend-source
+        run: ./gradlew --no-daemon --max-workers=1 -Dorg.gradle.jvmargs='-Xmx1536m -XX:MaxMetaspaceSize=384m -XX:ActiveProcessorCount=2' shadowJar
+      - name: Preserve and test sanitized diagnostics
+        run: sh tools/piped-backend-extractor-update/finalize.sh "$PWD" "$PWD/backend-source/build/libs/piped-1.0-all.jar" "$PWD/output"
+      - name: Build runtime and record provenance
+        run: |
+          node -e 'require("fs").writeFileSync("output/provenance.json",JSON.stringify({fork:process.env.GITHUB_SHA,backend:"6d0ad0698947ad3b4da72ec89d277c2f9a8ec187",extractor:"6ce85c1af05bbb854bae73f8936fd9f75bb8f9e1",version:"v0.27.1"}))'
+          image="piped-backend-extractor:$GITHUB_SHA"
+          docker build --network none --pull=false --build-arg SOURCE_REVISION="$GITHUB_SHA" -t "$image" -f tools/piped-backend-extractor-update/Dockerfile output
+          mkdir bundle
+          docker save "$image" | gzip -1 > bundle/backend-image.tar.gz
+          (cd bundle && sha256sum backend-image.tar.gz > backend-image.tar.gz.sha256)
+          docker inspect --format '{{.Id}}' "$image" > bundle/backend-image-id.txt
+          printf '%s\n' "$GITHUB_SHA" > bundle/backend-revision.txt
+          sha256sum output/piped.jar > bundle/backend-jar.sha256
+          cp output/provenance.json bundle/backend-provenance.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-extractor-image
+          path: bundle/
