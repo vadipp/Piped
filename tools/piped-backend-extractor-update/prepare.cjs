@@ -37,3 +37,11 @@ for (const file of [path.join(backend, 'src/main/java/me/kavin/piped/server/hand
 const handler = fs.readFileSync(path.join(__dirname, '../piped-backend-diagnostics/backend/StreamHandlers.java'), 'utf8');
 if (handler.split('Description::getContent').length !== 3) throw new Error('Unexpected diagnostic handler accessors');
 fs.writeFileSync(path.join(output, 'StreamHandlers.java'), handler.replaceAll('Description::getContent', 'Description::content'));
+
+// Both hostnames are official Maven Central endpoints. Keep plugin dependencies
+// off the default hostname when shared CI runners are being rate limited.
+edit(path.join(backend, 'build.gradle'), '    mavenCentral()', "    maven { url 'https://repo1.maven.org/maven2' }");
+const settings = path.join(backend, 'settings.gradle');
+const settingsSource = fs.readFileSync(settings, 'utf8');
+if (settingsSource.includes('pluginManagement')) throw new Error('Unexpected plugin repositories');
+fs.writeFileSync(settings, "pluginManagement { repositories { maven { url 'https://repo1.maven.org/maven2' }; gradlePluginPortal() } }\n" + settingsSource);
